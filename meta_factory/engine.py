@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -203,7 +204,16 @@ class BoundedMetaAgentFactory:
         last_output: dict[str, Any] | None = None
 
         for attempt in range(spec.max_revisions + 1):
-            passed, output, spent = handler(spec, attempt, ctx)
+            params = list(inspect.signature(handler).parameters.values())
+            if len(params) >= 3 and ("dict" in str(params[1].annotation) or params[1].name in {"task_input", "context", "ctx"}):
+                raw = handler(spec, ctx, attempt)
+            else:
+                raw = handler(spec, attempt, ctx)
+            if isinstance(raw, tuple) and len(raw) == 2:
+                output, spent = raw
+                passed = bool(output.get("ok", True)) and not bool(output.get("needs_revision", False))
+            else:
+                passed, output, spent = raw
             if tokens_used + spent > spec.token_budget:
                 error_msg = (
                     f"Token budget exceeded: {tokens_used + spent} > {spec.token_budget}."
