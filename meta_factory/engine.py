@@ -172,6 +172,9 @@ class BoundedMetaAgentFactory:
         current_depth: int = 0,
         context: dict[str, Any] | None = None,
     ) -> ChildEvalResult:
+        if isinstance(current_depth, dict):
+            context = current_depth
+            current_depth = 0
         ctx = context or {}
         validation = self.validate_spec(spec, current_depth=current_depth)
         if not validation.approved:
